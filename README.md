@@ -4,23 +4,21 @@
 
 ## من الصفر على Fedora
 
-فك الضغط فمجلد جديد، دخل ليه فـ VS Code وفتح Terminal. خاص Bun وDocker Compose وOpenSSL. السطر الثاني كيولد كلمة سر محلية عشوائية إلا ما كانش عندك ملف .env.
+فك الضغط فمجلد جديد، دخل ليه فـ VS Code وفتح Terminal. خاص Docker Compose وOpenSSL فقط (Bun كيتثبت داخل Docker). السطر الثاني كيولد كلمة سر محلية عشوائية إلا ما كانش عندك ملف .env.
 
 ```bash
 cd ~/Downloads/Explore-Souss-Hassan
 test -f .env || printf 'ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 20)" > .env
 docker compose up -d --build
-bun install --frozen-lockfile
-bun run dev
 ```
 
-حل الرابط اللي عطاك Vite، غالباً http://localhost:5173 . إلا كانت النسخة القديمة شاعلة و8174 مشغول، وقفها من مجلدها بــ `docker compose stop` قبل تشغيل الجديدة.
+افتح http://127.0.0.1:8175 . هاد نسخة تطوير: أي تبديل فـ `frontend/` كيعاود التحميل تلقائياً فالمتصفح، وأي تبديل فـ `backend/` كيبان مباشرة بلا إعادة بناء. إلا كان 8175 مشغول، وقف النسخة القديمة من مجلدها بــ `docker compose stop` قبل تشغيل الجديدة.
 
-- الإدارة فـ http://localhost:5173/admin . استعمل قيمة ADMIN_PASSWORD من .env. إلا خليتيها خاوية كيتسد الدخول. بعد تبديلها عاود `docker compose up -d`. ما تنشرش .env.
-- زيد VITE_CONTACT_EMAIL فـ .env وعاود شغل Bun باش تبدل العنوان التجريبي. ما كاينش إرسال تلقائي.
-- التجميع بــ `bun run build`، من بعد فتح http://127.0.0.1:8174 . باش توقف استعمل Ctrl+C ثم `docker compose stop`. ما تمسحش وحدات التخزين.
+- الإدارة فـ http://127.0.0.1:8175/admin . استعمل قيمة ADMIN_PASSWORD من .env. إلا خليتيها خاوية كيتسد الدخول. بعد تبديلها عاود `docker compose up -d --force-recreate php`. ما تنشرش .env.
+- زيد VITE_CONTACT_EMAIL فـ .env وعاود `docker compose up -d --force-recreate vite` باش تبدل العنوان التجريبي. ما كاينش إرسال تلقائي.
+- باش توقف استعمل `docker compose stop`. ما تمسحش وحدات التخزين.
 - إلا كان SELinux كيمنع Docker من قراءة ملفات المشروع فـ Fedora، استعمل :ro,Z عوض :ro فأسطر المجلدات المحلية فقط فـ compose.yaml، وعاود شغل Docker Compose. ما تعطلش SELinux.
-- باش تشخص عطب، جرب /api/home وراجع `docker compose logs db php web`.
+- باش تشخص عطب، جرب /api/home وراجع `docker compose logs db php vite`.
 
 ## إلا عندك النسخة 01 القديمة
 

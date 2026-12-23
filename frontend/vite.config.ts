@@ -37,9 +37,15 @@ export default defineConfig({
     },
   ],
   server: {
+    host: "0.0.0.0",
+    port: 5173,
+    watch: {
+      usePolling: true,
+      interval: 200,
+    },
     proxy: {
-      "/uploads": "http://127.0.0.1:8174",
-      "/api": "http://127.0.0.1:8174",
+      "/uploads": "http://php:8000",
+      "/api": "http://php:8000",
     },
   },
 });
