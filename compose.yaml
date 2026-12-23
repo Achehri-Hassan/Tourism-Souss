@@ -20,19 +20,25 @@ services:
     environment:
       DB_PASSWORD: ${DB_PASSWORD:-local_demo}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PHP_CLI_SERVER_WORKERS: 4
     volumes:
       - ./backend:/var/www/html:ro
       - images:/var/www/html/uploads
     depends_on:
       db:
         condition: service_healthy
-  web:
-    image: nginx:alpine
-    ports: ["127.0.0.1:8175:80"]
+  vite:
+    build:
+      context: .
+      dockerfile: docker/Vite.Dockerfile
+    environment:
+      VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-}
+    ports: ["127.0.0.1:8175:5173"]
     volumes:
-      - ./docker/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./frontend/dist:/usr/share/nginx/html:ro
-      - images:/srv/uploads:ro
+      - ./frontend:/app/frontend
+      - ./package.json:/app/package.json:ro
+      - ./bun.lock:/app/bun.lock:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
     depends_on: [php]
 volumes:
   data:
