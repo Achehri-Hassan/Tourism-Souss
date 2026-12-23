@@ -1,0 +1,14 @@
+- [Taghazout4 — source & licence](https://commons.wikimedia.org/wiki/File:Fishing_boats_in_Taghazout.jpg)
+- [Taghazout0 — source & licence](https://commons.wikimedia.org/wiki/File:Taghazout_%2854959952205%29.jpg)
+- [Agadir0 — source & licence](https://commons.wikimedia.org/wiki/File:South_view_sea_side_from_Kasbah_of_Agadir_Oufella_%28cropped%29.jpg)
+- [Tafraout2 — source & licence](https://commons.wikimedia.org/wiki/File:Landscape_beauty_of_Morocco.jpg)
+- [Taroudant0 — source & licence](https://commons.wikimedia.org/wiki/File:Taroudannt_main_gate.jpg)
+- [Imsouane0 — source & licence](https://commons.wikimedia.org/wiki/File:Plage_Sud_Imsouane_-_2023.jpg)
+- [Tiznit0 — source & licence](https://commons.wikimedia.org/wiki/File:Palace_de_source_bleue.jpg)
+- https://commons.wikimedia.org/wiki/File:Paradise_Valley_palmiers.jpg
+- https://commons.wikimedia.org/wiki/File:Marina_Agadir_yacht_terminal_2020.jpg
+- https://commons.wikimedia.org/wiki/File:Kasbah_of_Agadir_Oufella_(cropped).jpg
+- https://commons.wikimedia.org/wiki/File:Taghazout_alley_-_2026-02-02_05.jpg
+- https://images.unsplash.com/photo-1544620347-c4fd4a3d5957 (illustration)
+- https://commons.wikimedia.org/wiki/File:Merzouga_Dunes_2011.jpg (dunes illustration)
+- coast.png · AI illustration inspired by Taghazout

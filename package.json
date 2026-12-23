@@ -1,20 +1,19 @@
 {
-  "name": "tourism-souss",
+  "name": "explore-souss",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
-  },
-  "devDependencies": {
-    "typescript": "~7.1.2",
-    "vite": "^8.4.5"
+    "dev": "bun --bun vite frontend",
+    "build": "tsc --noEmit && bun --bun vite build frontend"
   },
   "dependencies": {
-    "-": "^0.0.1-security.1",
-    "@tailwindcss/vite": "^4.3.5",
-    "tailwindcss": "^4.3.5"
+    "@fontsource-variable/cairo": "^5.3.1",
+    "@fontsource-variable/dm-sans": "^5.1.0",
+    "gsap": "^3.13.0",
+    "lucide": "^0.468.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.0",
+    "typescript": "^5.8.0"
   }
 }

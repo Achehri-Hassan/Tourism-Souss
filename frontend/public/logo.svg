@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 72">
+<title>Explore Souss — ⵣ</title>
+<circle fill="#ffb740" cx="54" cy="25" r="21"/>
+<path fill="#db7430" d="M20 47 51 19 85 48 55 35 49 38 40 34Z"/>
+<path fill="#08755a" d="M4 48 30 27 56 46 29 38Z"/>
+<g fill="none" stroke="#004e40" stroke-width="4.8" stroke-linecap="round">
+<path d="M27 4V41M14 8Q15 23 27 22T40 8M14 36Q15 21 27 22T40 36"/>
+</g>
+<path fill="#02959a" d="M0 54Q19 38 45 48T90 48Q72 67 44 55T0 54"/>
+<path fill="#116b93" d="M6 62Q20 50 43 59T82 59Q65 75 39 65T6 62"/>
+</svg>
