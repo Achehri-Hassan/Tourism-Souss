@@ -1,0 +1,25 @@
+# Optional Nginx/PHP-FPM backend for the same local Vite application.
+services:
+  php:
+    build: !reset null
+    image: nginx:alpine
+    depends_on:
+      fpm:
+        condition: service_started
+    volumes:
+      - ./backend:/var/www/html:ro
+      - images:/var/www/html/uploads:ro
+      - ./docker/nginx-fpm.conf:/etc/nginx/conf.d/default.conf:ro
+  fpm:
+    build:
+      context: docker
+      dockerfile: PhpFpm.Dockerfile
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:-local_demo}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - ./backend:/var/www/html:ro
+      - images:/var/www/html/uploads
+    depends_on:
+      db:
+        condition: service_healthy

@@ -52,6 +52,11 @@ export const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
   document.querySelector<T>(s)!;
 export const icon = (s: string) => '<i data-lucide="' + s + '"></i>';
 export const main = $("main");
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super(String(status));
+  }
+}
 export async function api(path: string, body?: unknown) {
   const upload = body instanceof FormData;
   const r = await fetch(
@@ -67,6 +72,9 @@ export async function api(path: string, body?: unknown) {
         }
       : {},
   );
-  if (!r.ok) throw Error(String(r.status));
+  if (!r.ok) {
+    const data = await r.json().catch(() => null);
+    throw new ApiError(r.status, data?.error ?? "");
+  }
   return r.json();
 }

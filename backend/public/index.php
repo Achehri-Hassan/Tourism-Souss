@@ -88,6 +88,59 @@ session_start();
 require dirname(__DIR__) . '/app/Home.php';
 require dirname(__DIR__) . '/app/Manage.php';
 
+if (str_starts_with($endpoint, 'lodging/')) {
+    require dirname(__DIR__) . '/app/Lodging.php';
+    $route = substr($endpoint, strlen('lodging/'));
+    $public = ['hotels' => 'GET', 'hotel' => 'GET', 'availability' => 'GET', 'book' => 'POST'];
+    $admin = ['admin' => 'GET', 'bookings' => 'GET', 'commissions' => 'GET', 'statistics' => 'GET', 'save' => 'POST', 'transition' => 'POST', 'pay' => 'POST'];
+    $expected = $public[$route] ?? $admin[$route] ?? null;
+    if (!$expected) {
+        fail(404);
+    }
+    if ($method !== $expected) {
+        header("Allow: $expected");
+        fail(405);
+    }
+    if (isset($admin[$route])) {
+        requireAdmin();
+    }
+    if ($method === 'POST' && ($_SERVER['HTTP_X_SOUSS'] ?? '') !== '1') {
+        fail(403);
+    }
+    session_write_close();
+    header('Cache-Control: no-store');
+    $db = database();
+    $lodging = new Lodging($db);
+    try {
+        $input = $method === 'POST' ? requestData() : $_GET;
+        $result = match ($route) {
+            'hotels' => $lodging->hotels($input),
+            'hotel' => $lodging->hotel($input),
+            'availability' => $lodging->availability($input),
+            'book' => $lodging->book($input),
+            'admin' => $lodging->administration(),
+            'save' => $lodging->save($input),
+            'bookings' => $lodging->bookings($input),
+            'transition' => $lodging->transition($input),
+            'commissions' => $lodging->commissions($input),
+            'statistics' => $lodging->statistics(),
+            'pay' => $lodging->pay($input),
+        };
+        respond($result, $route === 'book' ? 201 : 200);
+    } catch (DomainException $error) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        respond(['error' => $error->getMessage()], $error->getCode());
+    } catch (PDOException $error) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        error_log($error->getMessage());
+        fail($error->getCode() === '23000' ? 409 : 500);
+    }
+}
+
 if ($method === 'GET') {
     if ($endpoint === 'home') {
         respond((new Home(database()))->catalog(false));

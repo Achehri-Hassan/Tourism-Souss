@@ -49,7 +49,6 @@ export async function admin() {
   main.className = "wrap manage";
   try {
     data = await api("admin");
-    list();
   } catch {
     main.innerHTML = `<form><h2>Explore Souss</h2><input required type="password" autocomplete="current-password" placeholder="${t("Password", "Mot de passe", "كلمة السر")}"><button class="pill">${t("Sign in", "Connexion", "دخول")}</button></form>`;
     $("form").onsubmit = async (e) => {
@@ -61,12 +60,24 @@ export async function admin() {
         notify(err);
       }
     };
+    return;
   }
+  if (location.pathname === "/admin/lodging") {
+    const { lodgingAdmin } = await import("./lodging-admin");
+    return lodgingAdmin(data.places);
+  }
+  if (location.pathname === "/admin/demo") {
+    const { renderDemoAdmin } = await import("./demo/ui");
+    return renderDemoAdmin(main);
+  }
+  list();
 }
 function list() {
   const kinds: Kind[] = ["places", "categories", "transport"];
   main.innerHTML = `<div class="row"><h2>${labels[kind]}</h2><button id="logout">${t("Sign out", "Déconnexion", "خروج")}</button></div>
  ${kinds.map((k) => '<button data-kind="' + k + '">' + labels[k] + "</button>").join("")}
+ <a class="pill" href="/admin/lodging">${t("Accommodation & bookings", "Hébergements et réservations", "الإقامات والحجوزات")}</a>
+ <a class="pill" href="/admin/demo">${t("Demo catalog · 24 hotels", "Catalogue démo · 24 hôtels", "كتالوج تجريبي · 24 فندقاً")}</a>
  <button id="add" class="pill">+ ${t("Add", "Ajouter", "إضافة")}</button>
  ${data[kind].map((row) => `<div class="row"><img src="${pic(row.image)}" alt=""><strong>${title(row)}</strong>${row.published ? "✓" : t("Hidden", "Masqué", "مخفي")} <button data-id="${row.id}">${t("Edit", "Modifier", "تعديل")}</button></div>`).join("")}`;
   $("#logout").onclick = async () => {

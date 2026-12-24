@@ -66,10 +66,11 @@ final class Manage {
     static function upload():array{
         $f=$_FILES['file']??null;
         if(!$f||$f['error']||$f['size']>5242880) fail(422);
-        $ext=match(@getimagesize($f['tmp_name'])[2]){
+        $info=@getimagesize($f['tmp_name']);
+        if(!$info) fail(422);
+        $ext=match($info[2]){
             IMAGETYPE_JPEG=>'jpg',IMAGETYPE_PNG=>'png',IMAGETYPE_WEBP=>'webp',default=>fail(422)
         };
-        if(!@getimagesize($f['tmp_name'])) fail(422);
         $path='/uploads/'.bin2hex(random_bytes(16)).'.'.$ext;
         if(!move_uploaded_file($f['tmp_name'],dirname(__DIR__).$path)) fail(500);
         return ['path'=>$path];

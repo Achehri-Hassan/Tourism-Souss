@@ -89,7 +89,7 @@ const draw = () =>
   });
 document.documentElement.lang = lang;
 document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-const [route, slug] = location.pathname.split("/").slice(1);
+const [route, slug, section, item] = location.pathname.split("/").slice(1);
 const destinations = t("Destinations", "Destinations", "الوجهات"),
   categories = t("Categories", "Catégories", "التصنيفات"),
   transport = t("Transport", "Transport", "النقل"),
@@ -132,7 +132,7 @@ function modal(content: string) {
     '">×</button>' +
     content;
   $(".close").onclick = () => dialog.close();
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
   draw();
 }
 function animate(selector: string) {
@@ -146,14 +146,14 @@ function animate(selector: string) {
   }
 }
 const none = t("No results", "Aucun résultat", "لا توجد نتائج");
-function rides(data: Data, place?: Place) {
+function rides(data: Data, place?: Place, targetId = "rides") {
   const list = data.transport.filter(
     (r) => !place || r.destination_id === place.id,
   );
   const dest = (r: Ride) => data.places.find((p) => p.id === r.destination_id)!;
   const info = (r: Ride) =>
     `<h3>${title(r)}</h3><p>${esc(r.departure)} → ${r.arrival === dest(r).name ? title(dest(r)) : esc(r.arrival)}</p><p>${icon("users")} ${r.seats} · ${Number(r.price)} MAD</p>${r.demo ? "<small>" + t("Example only", "Exemple uniquement", "مثال تجريبي") + "</small>" : ""}`;
-  $("#rides").innerHTML =
+  $(`#${targetId}`).innerHTML =
     list
       .map(
         (r) =>
@@ -171,11 +171,17 @@ function rides(data: Data, place?: Place) {
   );
   draw();
 }
-function detail(data: Data, p: Place) {
+async function detail(data: Data, p: Place, initialTab: "overview" | "hotels" = "overview") {
   document.title = title(p) + " · Explore Souss";
+  const { secondaryNav, renderDestinationHotels, drawDemoIcons, tr } = await import("./demo/ui");
   const gallery = [p.image, ...p.gallery];
   main.innerHTML = `<section class="hero sub" style="--photo:url('${p.image === "Taghazout0" ? "/images/coast.png" : pic(p.image)}')"><div class="wrap"><a href="/#destinations">‹ ${destinations}</a><h1>${title(p)}</h1><p>${esc(t(p.summary, p.summary_fr, p.summary_ar) || p.summary)}</p><a class="pill" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}">${icon("map-pin")} ${title(p)} ${icon("arrow-up-right")}</a></div>${wave}</section>
- <div class="wrap columns"><aside><h3>${t("Weather", "Météo", "الطقس")}</h3><div id="weather" aria-live="polite">…</div></aside><section><div class="gallery">${gallery.map((v, i) => `<button data-img="${i}"><img src="${pic(v)}" alt="${title(p)} ${i + 1}"></button>`).join("")}</div><h2>${icon("bus")} ${transport} · ${title(p)}</h2><div id="rides"></div></section></div>`;
+ ${secondaryNav(initialTab, p.slug)}
+ <div id="dest-overview" class="wrap columns"${initialTab === "hotels" ? " hidden" : ""}><aside><h3>${t("Weather", "Météo", "الطقس")}</h3><div id="weather" aria-live="polite">…</div></aside><section><div class="gallery">${gallery.map((v, i) => `<button data-img="${i}"><img src="${pic(v)}" alt="${title(p)} ${i + 1}"></button>`).join("")}</div>
+ <section id="hotels" class="destination-hotels"><h2>${icon("building-2")} ${t("Accommodation", "Hébergements", "الإقامات")} · ${title(p)}</h2><div id="destination-hotels" aria-live="polite">…</div></section>
+ <h2>${icon("bus")} ${transport} · ${title(p)}</h2><div id="rides"></div></section></div>
+ <div id="dest-hotels" class="wrap"${initialTab === "hotels" ? "" : " hidden"} aria-live="polite"></div>
+ <div id="dest-other" class="wrap" hidden></div>`;
   function showSlide(i: number) {
     modal(
       '<img src="' +
@@ -206,6 +212,55 @@ function detail(data: Data, p: Place) {
     .forEach((b) => (b.onclick = () => showSlide(Number(b.dataset.img))));
   rides(data, p);
   weather(p, $("#weather")).then(draw);
+  let hotelsMounted = false;
+  const overview = $("#dest-overview"), hotelsTab = $("#dest-hotels"), other = $("#dest-other");
+  const activate = (tab: string) => {
+    const valid = ["overview", "hotels", "restaurants", "activities", "culture", "transport"];
+    const active = valid.includes(tab) ? tab : "overview";
+    main.querySelectorAll<HTMLAnchorElement>(".demo-subnav-link").forEach((a) => {
+      const key = new URL(a.href, location.origin).pathname.split("/").pop();
+      a.classList.toggle("is-active", key === active);
+      if (key === active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    overview.hidden = active !== "overview";
+    hotelsTab.hidden = active !== "hotels";
+    other.hidden = active === "overview" || active === "hotels";
+    if (active === "hotels") {
+      if (!hotelsMounted) {
+        hotelsMounted = true;
+        void renderDestinationHotels(p.id, hotelsTab);
+      }
+    } else if (!overview.hidden && !hotelsMounted) {
+      // Keep the existing backend accommodation section as a fallback when data exists.
+      void import("./hotels").then(({ renderHotels }) => renderHotels(p.id, $("#destination-hotels")));
+    }
+    if (active === "transport") {
+      other.innerHTML = `<section class="wrap"><h2>${icon("bus")} ${transport} · ${title(p)}</h2><div id="rides-alt"></div></section>`;
+      rides(data, p, "rides-alt");
+      draw();
+    } else if (!other.hidden) {
+      other.innerHTML = `<div class="demo-notice">${icon("compass")}<span>${esc(tr(
+        "This section is developed by another team member. Hotel listings remain available in the Hotels tab.",
+        "Cette section est développée par un autre membre de l’équipe. Les hôtels restent disponibles dans l’onglet Hôtels.",
+        "هاد القسم كيخدمو عضو آخر من الفريق. لائحة الفنادق باقية متوفرة فـ تبويب الفنادق."
+      ))}</span></div>`;
+      drawDemoIcons();
+    }
+  };
+  main.querySelectorAll<HTMLAnchorElement>(".demo-subnav-link").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      const key = new URL(a.href, location.origin).pathname.split("/").pop() || "overview";
+      history.pushState({}, "", `/destinations/${encodeURIComponent(p.slug)}${key === "overview" ? "" : "/" + key}`);
+      activate(key);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+  window.onpopstate = () => {
+    const key = location.pathname.split("/").pop() || "overview";
+    if (location.pathname === `/destinations/${encodeURIComponent(p.slug)}` || location.pathname === `/destinations/${encodeURIComponent(p.slug)}/${key}`) activate(key);
+  };
+  if (initialTab === "hotels") activate("hotels");
 }
 function landing(data: Data) {
   const all = t("All categories", "Toutes les catégories", "كل التصنيفات");
@@ -330,6 +385,17 @@ function landing(data: Data) {
 async function run() {
   draw();
   if (route === "admin") return (await import("./admin")).admin();
+  if (route === "hotels" || (route === "destinations" && section === "hotels" && item)) {
+    const raw = route === "hotels" ? slug ?? "" : item ?? "";
+    const key = raw.match(/^(\d+)(?:-[a-z0-9-]+)?$/)?.[1];
+    if (key) {
+      try {
+        const backend = await api(`lodging/hotel?id=${encodeURIComponent(key)}`);
+        if (backend?.hotel) return (await import("./hotels")).hotelPage(key, route === "destinations" ? slug : undefined);
+      } catch { /* backend unavailable: use the clearly labelled demo catalogue */ }
+      return (await import("./demo/ui")).renderHotelDetail(Number(key), main);
+    }
+  }
   main.innerHTML = '<div class="loading"></div>';
   const data: Data = await api("home");
   if (route === "transport") {
@@ -344,7 +410,7 @@ async function run() {
     rides(data);
   } else if (route === "destinations") {
     const p = data.places.find((p) => p.slug === slug);
-    if (p) detail(data, p);
+    if (p) await detail(data, p, section === "hotels" ? "hotels" : "overview");
     else
       main.innerHTML = '<article>404 · <a href="/">' + home + "</a></article>";
   } else landing(data);
