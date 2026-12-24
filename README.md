@@ -50,10 +50,11 @@ bun run dev
 
 ## الإقامات والحجوزات · 07–13
 
-Docker كيشغّل `database/03-fatima.sql` تلقائياً مع قاعدة جديدة. إلا كان volume ديال MySQL موجود، شغّل هاد الملف بوحدو؛ كيضيف الجداول بلا حذف أو تعديل بيانات الوجهات والنقل:
+Docker كيشغّل `database/03-fatima.sql` و`database/04-fatima-hotel-details.sql` تلقائياً مع قاعدة جديدة. إلا كان volume ديال MySQL موجود، خذ نسخة احتياطية وتحقق من الـ schema أولاً، ثم طبّق 03 (إلا ما تطبقش سابقاً) و04 بالترتيب؛ بلا حذف بيانات الوجهات والنقل:
 
 ```powershell
 Get-Content -Raw -Encoding utf8 database/03-fatima.sql | docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u souss souss'
+Get-Content -Raw -Encoding utf8 database/04-fatima-hotel-details.sql | docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u souss souss'
 ```
 
 1. من `/admin` دخل لـ **Hébergements et réservations**. زيد مقدم خدمة بنسبة عمولة، تجهيز، وفندق مربوط بوجهة موجودة. رفع صور الفندق والغرفة بـ JPG أو PNG أو WebP (5 MB للصورة).

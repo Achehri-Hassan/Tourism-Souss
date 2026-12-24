@@ -3,7 +3,7 @@
  * Every mutation is local to the browser (localStorage) and is clearly marked as
  * simulated. Replace this module with real API calls when the backend data is ready.
  */
-import { AMENITIES, HOTELS, ROOMS, SEED_BOOKINGS } from "./data";
+import { AMENITIES, DESTINATIONS, HOTELS, ROOMS, SEED_BOOKINGS } from "./data";
 import type { Amenity, Booking, Commission, DemoState, Hotel, Room } from "./types";
 
 const STORAGE_KEY = "explore-souss-demo-v1";
@@ -110,13 +110,27 @@ export function availability(roomId: number, checkIn: string, checkOut: string, 
   if (room!.status !== "available") return { remaining: 0, quantity: room!.quantity, reason: "unavailable" };
   if (!dateOk(checkIn) || !dateOk(checkOut) || nightsBetween(checkIn, checkOut) < 1)
     return { remaining: 0, quantity: room!.quantity, reason: "invalid_dates" };
-  const blocked = room!.blockedRanges.filter((r) => overlaps(checkIn, checkOut, r.from, r.to)).length;
-  const used = state.bookings
-    .filter((b) => b.roomId === roomId && b.id !== excludeBookingId
-      && (b.status === "confirmed" || b.status === "completed")
-      && overlaps(checkIn, checkOut, b.checkIn, b.checkOut))
-    .reduce((sum, b) => sum + b.rooms, 0);
-  return { remaining: Math.max(0, room!.quantity - used - blocked), quantity: room!.quantity, reason: used + blocked >= room!.quantity ? "unavailable" : undefined };
+  // A room is occupied only on nights [arrival, departure). Use peak simultaneous
+  // occupancy, not the sum of bookings that overlap different parts of the stay.
+  const changes = new Map<string, number>();
+  const add = (from: string, to: string, units: number) => {
+    if (!overlaps(checkIn, checkOut, from, to)) return;
+    const start = from < checkIn ? checkIn : from;
+    const end = to > checkOut ? checkOut : to;
+    changes.set(start, (changes.get(start) || 0) + units);
+    changes.set(end, (changes.get(end) || 0) - units);
+  };
+  room!.blockedRanges.forEach((r) => add(r.from, r.to, 1));
+  state.bookings.filter((b) => b.roomId === roomId && b.id !== excludeBookingId
+    && (b.status === "confirmed" || b.status === "completed"))
+    .forEach((b) => add(b.checkIn, b.checkOut, b.rooms));
+  let used = 0, peak = 0;
+  [...changes.entries()].sort(([a], [b]) => a.localeCompare(b)).forEach(([, delta]) => {
+    used += delta;
+    peak = Math.max(peak, used);
+  });
+  const remaining = Math.max(0, room!.quantity - peak);
+  return { remaining, quantity: room!.quantity, reason: remaining === 0 ? "unavailable" : undefined };
 }
 
 export interface BookingInput {
@@ -174,6 +188,15 @@ export function transitionBooking(id: number, status: string): Booking {
   if (status === "confirmed") {
     const avail = availability(booking!.roomId, booking!.checkIn, booking!.checkOut, booking!.id);
     assert(booking!.rooms <= avail.remaining, "unavailable");
+  }
+  if (status === "completed") {
+    const hotel = state.hotels.find((h) => h.id === booking!.hotelId);
+    assert(!!hotel, "not_found");
+    const time = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Casablanca", hourCycle: "h23", hour: "2-digit", minute: "2-digit",
+    }).format(new Date());
+    assert(booking!.checkOut < today() || (booking!.checkOut === today() && time >= hotel!.checkOut.slice(0, 5)),
+      "stay_not_finished");
   }
   booking!.status = status as Booking["status"];
   if (status === "completed" && !state.commissions.some((c) => c.bookingId === booking!.id)) {
@@ -240,13 +263,13 @@ export const listCommissions = (f: Filters = {}): Commission[] => state.commissi
     && (!f.destinationId || c.destinationId === f.destinationId)
     && (!f.hotelId || c.hotelId === f.hotelId)
     && (!f.paymentStatus || c.status === f.paymentStatus)
-    && (!f.month || c.createdAt.startsWith(f.month));
+    && (!f.month || (c.paidAt || c.createdAt).startsWith(f.month));
 });
 
 export function saveHotel(data: Partial<Hotel> & { id?: number }): Hotel {
   const name = clean(data.name?.en, 120);
   assert(name.length >= 2, "invalid_data");
-  assert(Number(data.destinationId) > 0, "invalid_data");
+  assert(DESTINATIONS.some((d) => d.id === Number(data.destinationId)), "invalid_data");
   assert(HOTEL_TYPES.includes(data.type || ""), "invalid_data");
   assert(Number(data.priceFrom) > 0, "invalid_data");
   assert(Number(data.commissionRate) >= 0 && Number(data.commissionRate) <= 100, "invalid_data");
@@ -354,13 +377,16 @@ export function removeRoom(id: number) {
   persist();
 }
 export function saveAmenity(data: Partial<Amenity> & { id?: number }): Amenity {
-  const label = data.label?.en ?? clean(data.name?.en, 120);
-  assert(label.length >= 2, "invalid_data");
-  if (data.icon) assert(ICONS.includes(data.icon), "invalid_data");
   const existing = data.id ? state.amenities.find((a) => a.id === data.id) : undefined;
+  if (data.id) assert(!!existing, "not_found");
+  const supplied = data.label ?? existing?.label;
+  const label = clean(supplied?.en, 120);
+  assert(label.length >= 2, "invalid_data");
+  const localized = { en: label, fr: clean(supplied?.fr, 120) || label, ar: clean(supplied?.ar, 120) || label };
+  if (data.icon) assert(ICONS.includes(data.icon), "invalid_data");
   if (existing) {
     Object.assign(existing, {
-      label: data.label ?? existing.label, description: data.description ?? existing.description,
+      label: localized, description: data.description ?? existing.description,
       category: data.category ?? existing.category, icon: data.icon ?? existing.icon,
       image: data.image ?? existing.image,
     });
@@ -370,7 +396,7 @@ export function saveAmenity(data: Partial<Amenity> & { id?: number }): Amenity {
   const created: Amenity = {
     id: Math.max(...state.amenities.map((a) => a.id), 0) + 1,
     code: `custom-${Date.now()}`, icon: data.icon || "sparkles",
-    label: data.label ?? { en: label, fr: clean(data.label?.fr) || label, ar: clean(data.label?.ar) || label },
+    label: localized,
     description: data.description ?? { en: "", fr: "", ar: "" },
     category: clean(data.category, 80) || "Services",
     image: data.image,

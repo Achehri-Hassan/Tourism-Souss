@@ -51,6 +51,7 @@ import {
   type Ride,
 } from "./shared";
 import { weather } from "./weather";
+import type { DestinationTab } from "./demo/ui";
 const draw = () =>
   createIcons({
     icons: {
@@ -171,7 +172,7 @@ function rides(data: Data, place?: Place, targetId = "rides") {
   );
   draw();
 }
-async function detail(data: Data, p: Place, initialTab: "overview" | "hotels" = "overview") {
+async function detail(data: Data, p: Place, initialTab: DestinationTab = "overview") {
   document.title = title(p) + " · Explore Souss";
   const { secondaryNav, renderDestinationHotels, drawDemoIcons, tr } = await import("./demo/ui");
   const gallery = [p.image, ...p.gallery];
@@ -212,13 +213,14 @@ async function detail(data: Data, p: Place, initialTab: "overview" | "hotels" = 
     .forEach((b) => (b.onclick = () => showSlide(Number(b.dataset.img))));
   rides(data, p);
   weather(p, $("#weather")).then(draw);
-  let hotelsMounted = false;
+  let hotelsMounted = false, liveHotelsMounted = false;
   const overview = $("#dest-overview"), hotelsTab = $("#dest-hotels"), other = $("#dest-other");
   const activate = (tab: string) => {
     const valid = ["overview", "hotels", "restaurants", "activities", "culture", "transport"];
     const active = valid.includes(tab) ? tab : "overview";
     main.querySelectorAll<HTMLAnchorElement>(".demo-subnav-link").forEach((a) => {
-      const key = new URL(a.href, location.origin).pathname.split("/").pop();
+      const path = new URL(a.href, location.origin).pathname;
+      const key = path === `/destinations/${encodeURIComponent(p.slug)}` ? "overview" : path.split("/").pop();
       a.classList.toggle("is-active", key === active);
       if (key === active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
@@ -228,10 +230,11 @@ async function detail(data: Data, p: Place, initialTab: "overview" | "hotels" = 
     if (active === "hotels") {
       if (!hotelsMounted) {
         hotelsMounted = true;
-        void renderDestinationHotels(p.id, hotelsTab);
+        void renderDestinationHotels(p.slug, hotelsTab);
       }
-    } else if (!overview.hidden && !hotelsMounted) {
-      // Keep the existing backend accommodation section as a fallback when data exists.
+    } else if (!overview.hidden && !liveHotelsMounted) {
+      liveHotelsMounted = true;
+      // Keep the live accommodation list on the overview; it has independent IDs.
       void import("./hotels").then(({ renderHotels }) => renderHotels(p.id, $("#destination-hotels")));
     }
     if (active === "transport") {
@@ -250,7 +253,8 @@ async function detail(data: Data, p: Place, initialTab: "overview" | "hotels" = 
   main.querySelectorAll<HTMLAnchorElement>(".demo-subnav-link").forEach((a) => {
     a.addEventListener("click", (e) => {
       e.preventDefault();
-      const key = new URL(a.href, location.origin).pathname.split("/").pop() || "overview";
+      const path = new URL(a.href, location.origin).pathname;
+      const key = path === `/destinations/${encodeURIComponent(p.slug)}` ? "overview" : path.split("/").pop() || "overview";
       history.pushState({}, "", `/destinations/${encodeURIComponent(p.slug)}${key === "overview" ? "" : "/" + key}`);
       activate(key);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -260,7 +264,7 @@ async function detail(data: Data, p: Place, initialTab: "overview" | "hotels" = 
     const key = location.pathname.split("/").pop() || "overview";
     if (location.pathname === `/destinations/${encodeURIComponent(p.slug)}` || location.pathname === `/destinations/${encodeURIComponent(p.slug)}/${key}`) activate(key);
   };
-  if (initialTab === "hotels") activate("hotels");
+  activate(initialTab);
 }
 function landing(data: Data) {
   const all = t("All categories", "Toutes les catégories", "كل التصنيفات");
@@ -385,16 +389,23 @@ function landing(data: Data) {
 async function run() {
   draw();
   if (route === "admin") return (await import("./admin")).admin();
-  if (route === "hotels" || (route === "destinations" && section === "hotels" && item)) {
-    const raw = route === "hotels" ? slug ?? "" : item ?? "";
+  const demoRoute = route === "demo" && slug === "hotels";
+  // Keep old demo links (/hotels/123-slug) usable; numeric-only /hotels/123
+  // and destination-scoped links identify live records, never demo records.
+  const legacyDemo = route === "hotels" && /^\d+-[a-z0-9-]+$/.test(slug || "");
+  if (demoRoute || legacyDemo) {
+    const raw = demoRoute ? section || "" : slug || "";
     const key = raw.match(/^(\d+)(?:-[a-z0-9-]+)?$/)?.[1];
     if (key) {
-      try {
-        const backend = await api(`lodging/hotel?id=${encodeURIComponent(key)}`);
-        if (backend?.hotel) return (await import("./hotels")).hotelPage(key, route === "destinations" ? slug : undefined);
-      } catch { /* backend unavailable: use the clearly labelled demo catalogue */ }
-      return (await import("./demo/ui")).renderHotelDetail(Number(key), main);
+      const result = (await import("./demo/ui")).renderHotelDetail(Number(key), main);
+      if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+      return result;
     }
+  }
+  if (route === "hotels" || (route === "destinations" && section === "hotels" && item)) {
+    const raw = route === "hotels" ? slug || "" : item || "";
+    const key = raw.match(/^(\d+)(?:-[a-z0-9-]+)?$/)?.[1];
+    if (key) return (await import("./hotels")).hotelPage(key, route === "destinations" ? slug : undefined);
   }
   main.innerHTML = '<div class="loading"></div>';
   const data: Data = await api("home");
@@ -410,7 +421,11 @@ async function run() {
     rides(data);
   } else if (route === "destinations") {
     const p = data.places.find((p) => p.slug === slug);
-    if (p) await detail(data, p, section === "hotels" ? "hotels" : "overview");
+    if (p) {
+      const tabs: DestinationTab[] = ["overview", "hotels", "restaurants", "activities", "culture", "transport"];
+      const active = tabs.find((tab) => tab === section) || "overview";
+      await detail(data, p, active);
+    }
     else
       main.innerHTML = '<article>404 · <a href="/">' + home + "</a></article>";
   } else landing(data);

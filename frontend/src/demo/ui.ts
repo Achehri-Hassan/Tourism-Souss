@@ -4,7 +4,7 @@ import {
   CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CloudLightning, CloudRain,
   CloudSun, Coffee, Compass, Copy, CupSoda, DoorOpen,
   Droplets, Dumbbell, Eye, EyeOff, Footprints, Globe, House, Image as ImageIcon, KeyRound,
-  Landmark, LayoutGrid, Lock, Mail, Map, MapPin, Menu, MessageCircle, Mountain, MountainSnow, Pencil, Phone,
+  Landmark, LayoutGrid, Lock, Mail, Map as MapIcon, MapPin, Menu, MessageCircle, Mountain, MountainSnow, Pencil, Phone,
   Plus, RotateCcw, Sailboat, Search, Settings2, ShieldCheck, SlidersHorizontal, Snowflake, Sparkles, Star,
   Sun, Sunset, Trash2, Trees, Tv, User, Users, Utensils, Wallet, Waves, Wind, X,
 } from "lucide";
@@ -107,6 +107,7 @@ export const D = {
   reset: tr("Reset demo data", "Réinitialiser les données de démo", "إعادة ضبط البيانات التجريبية"),
   totalCount: tr("Total", "Total", "المجموع"),
   amount: tr("Amount", "Montant", "المبلغ"),
+  price: tr("Price", "Prix", "الثمن"),
   status: tr("Status", "Statut", "الحالة"),
   rate: tr("Commission rate", "Taux de commission", "نسبة العمولة"),
   hotel: tr("Hotel", "Hôtel", "الفندق"),
@@ -126,7 +127,7 @@ const ICONS = {
   BarChart3, Bell, Binoculars, BookOpen, Building2, Bus, CalendarDays, Car, Check, CheckCheck,
   ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CloudLightning, CloudRain, CloudSun,
   Coffee, Compass, Copy, CupSoda, DoorOpen, Droplets, Dumbbell, Eye, EyeOff, Footprints,
-  Globe, House, Image: ImageIcon, KeyRound, Landmark, LayoutGrid, Lock, Mail, Map, MapPin,
+  Globe, House, Image: ImageIcon, KeyRound, Landmark, LayoutGrid, Lock, Mail, Map: MapIcon, MapPin,
   Menu, MessageCircle, Mountain, MountainSnow, Pencil, Phone, Plus, RotateCcw, Sailboat,
   Search, Settings2, ShieldCheck, SlidersHorizontal, Snowflake, Sparkles, Star, Sun, Sunset,
   Trash2, Trees, Tv, User, Users, Utensils, Wallet, Waves, Wind, X,
@@ -176,6 +177,7 @@ const errText = (e: unknown) => {
     customer_name: tr("Enter your full name.", "Veuillez saisir votre nom complet.", "أدخل الاسم الكامل."),
     phone: tr("Enter a valid phone number (+212…).", "Saisissez un numéro de téléphone valide (+212…).", "أدخل رقم هاتف صالح (+212…)."),
     email: tr("Enter a valid email address.", "Saisissez une adresse e-mail valide.", "أدخل بريداً إلكترونياً صالحاً."),
+    stay_not_finished: tr("The stay has not ended yet.", "Le séjour n’est pas encore terminé.", "الإقامة مازال ما سالاتش."),
     invalid_transition: tr("This status change is not allowed.", "Ce changement de statut est impossible.", "هاد التغيير فالحالة ما مسموحش."),
     amenity_in_use: tr("Remove this amenity from all hotels and rooms first.", "Retirez cet équipement des hôtels et des chambres avant de le supprimer.", "أزل هاد التجهيز من جميع الفنادق والغرف أولاً."),
     existing_bookings: tr("Cannot delete a room with active bookings.", "Impossible de supprimer une chambre ayant des réservations actives.", "لا يمكن حذف غرفة بها حجوزات نشطة."),
@@ -224,7 +226,15 @@ export function secondaryNav(active: DestinationTab, slug: string): string {
 /* ============================================================
    DESTINATION HOTELS GRID
    ============================================================ */
-export function renderDestinationHotels(destinationId: number, target: HTMLElement) {
+export function renderDestinationHotels(destinationSlug: string, target: HTMLElement) {
+  // Demo IDs are private to its localStorage catalogue. Join via the stable city slug,
+  // never via a coincidentally equal database ID.
+  const destination = DESTINATIONS.find((d) => d.slug === destinationSlug);
+  if (!destination) {
+    target.innerHTML = `<div class="demo-empty">${D.empty}</div>`;
+    return;
+  }
+  const destinationId = destination.id;
   const render = () => {
     const state = getState();
     const amenities = state.amenities;
@@ -281,7 +291,7 @@ export function renderDestinationHotels(destinationId: number, target: HTMLEleme
 
 function hotelCard(h: Hotel, amenities: Amenity[]): string {
   const top = h.amenityIds.slice(0, 4).map((id) => amenities.find((a) => a.id === id)).filter(Boolean) as Amenity[];
-  const href = `/hotels/${h.id}-${esc(h.slug)}`;
+  const href = `/demo/hotels/${h.id}-${encodeURIComponent(h.slug)}`;
   return `<article class="demo-hotel-card">
     <a class="demo-hotel-card__media" href="${href}" aria-label="${L(h.name)}">
       <img src="${esc(coverOf(h))}" alt="${L(h.name)} — ${esc(D.hotels)}" loading="lazy" width="800" height="450">
@@ -622,7 +632,7 @@ export function renderDemoAdmin(target: HTMLElement) {
 
 const statsCards = (items: { label: string; value: string | number; icon: string }[]) =>
   `<div class="demo-stats">${items.map((i) => `<div class="demo-stat"><span>${ic(i.icon)} ${esc(i.label)}</span><strong>${esc(i.value)}</strong></div>`).join("")}</div>`;
-const dataTable = (headers: string[], rows: string[][]) =>
+const dataTable = (headers: string[], rows: (string | number)[][]) =>
   rows.length ? `<div class="demo-table-wrap" tabindex="0"><table class="demo-table"><thead><tr>${headers.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead>
     <tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
     : `<div class="demo-empty">${ic("search")}<p>${D.empty}</p></div>`;
@@ -635,7 +645,7 @@ function renderAdminHotels(panel: HTMLElement) {
   const dest = panel.querySelector<HTMLSelectElement>('[data-filter="dest"]')?.value || "";
   const pub = panel.querySelector<HTMLSelectElement>('[data-filter="pub"]')?.value || "";
   const list = s.hotels.filter((h) => (!dest || h.destinationId === Number(dest))
-    && (!pub || String(h.published) === pub)
+    && (!pub || (h.published ? "1" : "0") === pub)
     && (!q || `${h.name.en} ${h.name.fr} ${h.name.ar}`.toLowerCase().includes(q.toLowerCase())));
   panel.innerHTML = `<h2>${ic("building-2")} ${D.hotelsAdmin}</h2>
     ${statsCards([{ label: D.totalCount, value: s.hotels.length, icon: "building-2" },
@@ -818,7 +828,7 @@ function hotelEditor(panel: HTMLElement, entry?: Hotel) {
 function renderAdminRooms(panel: HTMLElement, destId: string, hotelId: string, onChange: (d: string, h: string) => void) {
   const s = getState();
   const hotels = s.hotels.filter((h) => !destId || h.destinationId === Number(destId));
-  const rooms = listRooms(Number(hotelId) || undefined);
+  const rooms = listRooms(Number(hotelId) || undefined).filter((r) => hotels.some((h) => h.id === r.hotelId));
   panel.innerHTML = `<h2>${ic("bed-double")} ${D.roomsAdmin}</h2>
     <div class="demo-filters demo-filters--admin">
       ${field(ic("map-pin") + " " + D.destination, `<select id="demo-room-dest">${opt("", D.all, destId)}${DESTINATIONS.map((d) => opt(d.id, L(d.name), destId)).join("")}</select>`)}
@@ -842,7 +852,7 @@ function renderAdminRooms(panel: HTMLElement, destId: string, hotelId: string, o
     const r = s.rooms.find((x) => x.id === Number(b.dataset.id))!;
     try {
       if (b.dataset.act === "room-edit") return roomEditor(panel, r.hotelId, r);
-      if (b.dataset.act === "room-toggle") saveRoom({ id: r.id, status: r.status === "available" ? "unavailable" : "available" });
+      if (b.dataset.act === "room-toggle") saveRoom({ ...r, status: r.status === "available" ? "unavailable" : "available" });
       if (b.dataset.act === "room-remove" && confirm(tr("Delete this room?", "Supprimer cette chambre ?", "واش تمسح هاد الغرفة؟"))) { removeRoom(r.id); notify(tr("Room deleted", "Chambre supprimée", "تم حذف الغرفة")); }
       renderAdminRooms(panel, destId, hotelId, onChange);
     } catch (e) { notify(errText(e), true); }
@@ -1010,7 +1020,7 @@ function renderAdminBookings(panel: HTMLElement, filters: Filters, refresh: () =
     e.preventDefault();
     const f = new FormData(e.currentTarget as HTMLFormElement);
     for (const k of Object.keys(filters)) delete (filters as Record<string, unknown>)[k];
-    f.forEach((v, k) => { if (v) (filters as Record<string, unknown>)[k] = String(v); });
+    f.forEach((v, k) => { if (v) (filters as Record<string, unknown>)[k] = ["destinationId", "hotelId"].includes(k) ? Number(v) : String(v); });
     renderAdminBookings(panel, filters, refresh);
   };
   $<HTMLButtonElement>("#demo-clear-bookings").onclick = () => {
@@ -1064,10 +1074,11 @@ function renderAdminCommissions(panel: HTMLElement, filters: Filters, refresh: (
   const list = listCommissions(filters);
   const total = list.reduce((sum, c) => sum + c.amount, 0);
   const paid = list.filter((c) => c.status === "paid").reduce((sum, c) => sum + c.amount, 0);
-  const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit" }).format(new Date());
+  const monthParts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit" }).formatToParts(new Date());
+  const month = monthParts.find((p) => p.type === "year")!.value + "-" + monthParts.find((p) => p.type === "month")!.value;
   const monthly = new Map<string, number>();
-  s.commissions.forEach((c) => {
-    const key = c.createdAt.slice(0, 7);
+  s.commissions.filter((c) => c.status === "paid" && c.paidAt).forEach((c) => {
+    const key = c.paidAt!.slice(0, 7);
     monthly.set(key, (monthly.get(key) || 0) + c.amount);
   });
   const rows = [...monthly.entries()].sort();
@@ -1077,7 +1088,7 @@ function renderAdminCommissions(panel: HTMLElement, filters: Filters, refresh: (
       { label: D.total, value: money(total), icon: "wallet" },
       { label: D.paid, value: money(paid), icon: "check" },
       { label: D.unpaid, value: money(total - paid), icon: "clock" },
-      { label: tr("Selected month total", "Total du mois sélectionné", "مجموع الشهر المحدد"), value: money(list.filter((c) => c.createdAt.startsWith(filters.month || month)).reduce((a, c) => a + c.amount, 0)), icon: "calendar-days" },
+      { label: tr("Paid in selected month", "Payées pendant le mois sélectionné", "العمولات المؤداة في الشهر المحدد"), value: money(list.filter((c) => c.status === "paid" && c.paidAt?.startsWith(filters.month || month)).reduce((a, c) => a + c.amount, 0)), icon: "calendar-days" },
       { label: tr("Completed bookings", "Réservations terminées", "الحجوزات المكتملة"), value: s.bookings.filter((b) => b.status === "completed").length, icon: "check-check" },
     ])}
     <section class="demo-chart"><h3>${ic("bar-chart-3")} ${D.monthlyChart}</h3>
@@ -1106,7 +1117,7 @@ function renderAdminCommissions(panel: HTMLElement, filters: Filters, refresh: (
     e.preventDefault();
     const f = new FormData(e.currentTarget as HTMLFormElement);
     for (const k of Object.keys(filters)) delete (filters as Record<string, unknown>)[k];
-    f.forEach((v, k) => { if (v) (filters as Record<string, unknown>)[k] = String(v); });
+    f.forEach((v, k) => { if (v) (filters as Record<string, unknown>)[k] = ["destinationId", "hotelId"].includes(k) ? Number(v) : String(v); });
     renderAdminCommissions(panel, filters, refresh);
   };
   $<HTMLButtonElement>("#demo-clear-commissions").onclick = () => {

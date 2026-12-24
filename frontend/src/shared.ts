@@ -48,8 +48,8 @@ export const pic = (name: string) =>
   name?.startsWith("/uploads/")
     ? esc(name)
     : "/images/" + encodeURIComponent(name || "Taghazout4") + ".webp";
-export const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
-  document.querySelector<T>(s)!;
+export const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) =>
+  root.querySelector<T>(s)!;
 export const icon = (s: string) => '<i data-lucide="' + s + '"></i>';
 export const main = $("main");
 export class ApiError extends Error {
